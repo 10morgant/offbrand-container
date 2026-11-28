@@ -1,7 +1,10 @@
 type UrlParams = Record<string, string | number | boolean | undefined | null>;
 
-export function buildUrl(base: string, params?: UrlParams): string {
-    const url = new URL(base, window.location.origin);
+// const base = window.location.origin;
+const base = "http://localhost:8001";
+
+export function buildUrl(path: string, params?: UrlParams): string {
+    const url = new URL(path, base);
     if (params) {
         Object.entries(params).forEach(([key, value]) => {
             if (value !== undefined && value !== null) {

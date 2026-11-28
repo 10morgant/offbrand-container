@@ -1,6 +1,6 @@
 import {createFileRoute, Link} from '@tanstack/react-router'
 import {colourTheme} from "#/config/colours.ts";
-import {Breadcrumbs, Button, Container, Flex, Stack, Text, Title} from "@mantine/core";
+import {Box, Breadcrumbs, Button, Container, Flex, Stack, Text, Title} from "@mantine/core";
 import {IconArrowLeft, IconHomeFilled} from "@tabler/icons-react";
 import {useQuery} from "@tanstack/react-query";
 import {fetchNamespaceOptions} from "#/logic/queries.ts";
@@ -27,8 +27,11 @@ function RouteComponent() {
 
     return (
         <>
-            <div style={{backgroundColor: colourTheme.hero_body}}>
-                <Container pt={40} pb={40}>
+            <Box mb={40} style={{
+                background: 'color-mix(in srgb, var(--mantine-color-brand-filled) 9%, var(--mantine-color-body))',
+                borderBottom: '1px solid color-mix(in srgb, var(--mantine-color-brand-filled) 22%, var(--mantine-color-body))',
+            }}>
+                <Container pt={40} pb={40} size="lg">
                     <Stack gap={60}>
                         <Stack>
                             <Breadcrumbs>{breadcrumbItems}</Breadcrumbs>
@@ -57,8 +60,8 @@ function RouteComponent() {
                         </Stack>
                     </Stack>
                 </Container>
-            </div>
-            <Container pt={40} pb={40}>
+            </Box>
+            <Container pt={40} pb={40} size="lg">
                 <ImagesView viewType={"grid"} data={data} loading={isLoading}/>
 
             </Container>

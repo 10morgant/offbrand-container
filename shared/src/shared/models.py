@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 import json
 from typing import Optional, List
-from sqlmodel import SQLModel, Field, Relationship, Session
+from sqlmodel import BigInteger, SQLModel, Field, Relationship, Session
 
 class LastUpdated(SQLModel, table=True):
     id: int = Field(default=1, primary_key=True)
@@ -39,7 +39,7 @@ class ImageTags(SQLModel, table=True):
     image_id: int = Field(foreign_key="image.id", index=True)
     name: str = Field(index=True)
     digest: str | None = Field(default=None, index=True)
-    size: int | None = None
+    size: int | None = Field(default=None, sa_type=BigInteger)
     media_type: str | None = None
     created_at: datetime | None = Field(default=None, index=True)
     platforms: str | None = None
@@ -80,6 +80,7 @@ class ImageRead(SQLModel):
     self_hosted: bool
     namespace: Optional[NamespaceRead] = None
     tags: List[ImageTagsRead] = []
+    tags_count: int
     regsitry: str
     namespace_name: str
 
@@ -131,12 +132,13 @@ def TagDBOtoRead(dbo:ImageTags):
 
 
 
-def ImageDBOtoRead(dbo:Image, tags:bool = False) -> ImageRead:
+def ImageDBOtoRead(dbo:Image, tags:bool = False, tags_len: int = 0) -> ImageRead:
     return ImageRead(
         id=dbo.id,
         name=dbo.name,
         self_hosted=dbo.self_hosted,
         regsitry=dbo.src_registry,
         namespace_name=dbo.namespace_name,
+        tags_count=tags_len,
         tags=[TagDBOtoRead(tag) for tag in dbo.tags] if tags else []
     )

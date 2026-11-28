@@ -139,12 +139,25 @@ async def get_namespace(
     result = await session.exec(stmt)
     dbo = result.first()
     if dbo:
+        image_ids = [image.id for image in dbo.images]
+        tag_counts = {}
+        if image_ids:
+            tag_counts_result = await session.exec(
+                select(ImageTags.image_id, func.count(ImageTags.id))
+                .where(ImageTags.image_id.in_(image_ids))
+                .group_by(ImageTags.image_id)
+            )
+            tag_counts = dict(tag_counts_result.all())
+
         return NamespaceRead(
             id=dbo.id,
             name=dbo.name,
             num_images=len(dbo.images),
             regsitry=dbo.src_registry,
-            images=[ImageDBOtoRead(im) for im in dbo.images]
+            images=[
+                ImageDBOtoRead(im, tags_len=tag_counts.get(im.id, 0))
+                for im in dbo.images
+            ]
         )
     raise HTTPException(404, f"{namespace} not found")
 

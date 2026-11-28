@@ -79,7 +79,7 @@ export function SearchServer() {
                     <Group gap={8} key={`ns_${i}`}>
                         <IconFolder color="var(--mantine-color-yellow-4)"/>
                         {/*<IconChartCohort color="var(--mantine-color-yellow-4)"/>*/}
-                        <Text fw={600} c="#e8edf1">{ns.name}/</Text>
+                        <Text fw={600}>{ns.name}/</Text>
                         <Badge size="xs" variant="light" color="yellow">{ns.imageCount} images</Badge>
                     </Group>
                 ),
@@ -94,11 +94,11 @@ export function SearchServer() {
                         <Group gap={6}>
                             <IconBrandDocker color={"#2560FF"}/>
                             {/*<Highlight highlight={trimmed} size="sm" c="#2496ED">*/}
-                            <Text fw={600} c="#e8edf1">{pkg.namespace}/{pkg.name}</Text>
+                            <Text fw={600}>{pkg.namespace}/{pkg.name}</Text>
                             {/*</Highlight>*/}
                             {/*<Text size="sm" c="#2496ED">{pkg.version}</Text>*/}
                         </Group>
-                        <Text size="sm" c="#5a6672">{pkg.desc}</Text>
+                        <Text size="sm">{pkg.desc}</Text>
                     </Stack>
                 ),
             })),
@@ -112,11 +112,11 @@ export function SearchServer() {
                         <Group gap={6}>
                             <IconBrandDocker color={"#2560FF"}/>
                             {/*<Highlight highlight={trimmed} size="sm" c="#2496ED">*/}
-                            <Text fw={600} c="#e8edf1">{pkg.namespace}/{pkg.name}</Text>
+                            <Text fw={600}>{pkg.namespace}/{pkg.name}</Text>
                             {/*</Highlight>*/}
                             {/*<Text size="sm" c="#2496ED">{pkg.version}</Text>*/}
                         </Group>
-                        <Text size="sm" c="#5a6672">{pkg.desc}</Text>
+                        <Text size="sm">{pkg.desc}</Text>
                     </Stack>
                 ),
             })),

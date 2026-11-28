@@ -14,6 +14,7 @@ import { Route as NamespaceIndexRouteImport } from './routes/$namespace/index'
 import { Route as NamespacesIndexRouteImport } from './routes/namespaces/index'
 import { Route as NamespacesPageRouteImport } from './routes/namespaces/$page'
 import { Route as NamespaceImageIndexRouteImport } from './routes/$namespace/$image/index'
+import { Route as NamespaceImageIndex1RouteImport } from './routes/$namespace/$image/index1'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -40,12 +41,18 @@ const NamespaceImageIndexRoute = NamespaceImageIndexRouteImport.update({
   path: '/$namespace/$image/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const NamespaceImageIndex1Route = NamespaceImageIndex1RouteImport.update({
+  id: '/$namespace/$image/index1',
+  path: '/$namespace/$image/index1',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/namespaces/$page': typeof NamespacesPageRoute
   '/$namespace/': typeof NamespaceIndexRoute
   '/namespaces/': typeof NamespacesIndexRoute
+  '/$namespace/$image/index1': typeof NamespaceImageIndex1Route
   '/$namespace/$image/': typeof NamespaceImageIndexRoute
 }
 export interface FileRoutesByTo {
@@ -53,6 +60,7 @@ export interface FileRoutesByTo {
   '/namespaces/$page': typeof NamespacesPageRoute
   '/$namespace': typeof NamespaceIndexRoute
   '/namespaces': typeof NamespacesIndexRoute
+  '/$namespace/$image/index1': typeof NamespaceImageIndex1Route
   '/$namespace/$image': typeof NamespaceImageIndexRoute
 }
 export interface FileRoutesById {
@@ -61,6 +69,7 @@ export interface FileRoutesById {
   '/namespaces/$page': typeof NamespacesPageRoute
   '/$namespace/': typeof NamespaceIndexRoute
   '/namespaces/': typeof NamespacesIndexRoute
+  '/$namespace/$image/index1': typeof NamespaceImageIndex1Route
   '/$namespace/$image/': typeof NamespaceImageIndexRoute
 }
 export interface FileRouteTypes {
@@ -70,6 +79,7 @@ export interface FileRouteTypes {
     | '/namespaces/$page'
     | '/$namespace/'
     | '/namespaces/'
+    | '/$namespace/$image/index1'
     | '/$namespace/$image/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -77,6 +87,7 @@ export interface FileRouteTypes {
     | '/namespaces/$page'
     | '/$namespace'
     | '/namespaces'
+    | '/$namespace/$image/index1'
     | '/$namespace/$image'
   id:
     | '__root__'
@@ -84,6 +95,7 @@ export interface FileRouteTypes {
     | '/namespaces/$page'
     | '/$namespace/'
     | '/namespaces/'
+    | '/$namespace/$image/index1'
     | '/$namespace/$image/'
   fileRoutesById: FileRoutesById
 }
@@ -92,6 +104,7 @@ export interface RootRouteChildren {
   NamespacesPageRoute: typeof NamespacesPageRoute
   NamespaceIndexRoute: typeof NamespaceIndexRoute
   NamespacesIndexRoute: typeof NamespacesIndexRoute
+  NamespaceImageIndex1Route: typeof NamespaceImageIndex1Route
   NamespaceImageIndexRoute: typeof NamespaceImageIndexRoute
 }
 
@@ -132,6 +145,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof NamespaceImageIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/$namespace/$image/index1': {
+      id: '/$namespace/$image/index1'
+      path: '/$namespace/$image/index1'
+      fullPath: '/$namespace/$image/index1'
+      preLoaderRoute: typeof NamespaceImageIndex1RouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -140,6 +160,7 @@ const rootRouteChildren: RootRouteChildren = {
   NamespacesPageRoute: NamespacesPageRoute,
   NamespaceIndexRoute: NamespaceIndexRoute,
   NamespacesIndexRoute: NamespacesIndexRoute,
+  NamespaceImageIndex1Route: NamespaceImageIndex1Route,
   NamespaceImageIndexRoute: NamespaceImageIndexRoute,
 }
 export const routeTree = rootRouteImport

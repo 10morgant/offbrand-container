@@ -1,16 +1,19 @@
 import {
     ActionIcon,
+    Box,
+    Button,
+    Card,
     Center,
+    Checkbox,
     Code,
     CopyButton,
     EmptyState,
     Flex,
+    Grid,
     Group,
     Loader,
-    MultiSelect,
     Pagination,
-    Paper,
-    Pill,
+    ScrollArea,
     Select,
     Stack,
     Table,
@@ -31,14 +34,11 @@ import {
     IconSearch,
     IconTerminal,
 } from "@tabler/icons-react";
-import {colourTheme} from "#/config/colours.ts";
 import {formatBytes, formatDate, getUrlString} from "#/logic/utils.ts";
-import {PlatformBadges} from "#/components /docker/PlatformBadges.tsx";
-import {platformColorMap, VariantBadges} from "#/components /docker/VariantBadges.tsx";
 import {useRegistryContext} from "#/context/RegistryContext.tsx";
 import {isPreRelease} from "#/logic/version.ts";
 
-const SHOW_VARIANTS = true
+const SHOW_VARIANTS = false
 const DEFAULT_PAGE_SIZE = 100;
 const PAGE_SIZE_OPTIONS = [25, 50, DEFAULT_PAGE_SIZE, 150, 200, 300, 500, 1000];
 type SortKey = 'tag' | 'version' | 'variant' | 'created';
@@ -69,10 +69,15 @@ const compareVersions = (left: string, right: string): number => {
     return left.localeCompare(right, undefined, {numeric: true, sensitivity: 'base'});
 };
 
+const uniq = <T, >(a: T[]) => [...new Set(a)];
+const shortDigest = (d: string) => d.replace('sha256:', '').slice(0, 12);
+const size = (b: number) => (b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.round(b / 1e6)} MB`);
+
 export function TagView({data, loading = false}: Props) {
     const {config} = useRegistryContext()
     const [search, setSearch] = useState('');
-    const [variantsFilter, setVariantsFilter] = useState<string[]>([]);
+    const [platforms, setPlatforms] = useState<string[]>([]);
+    const [variantsCheck, setVariants] = useState<string[]>([]);
     const [pageSize, setPageSize] = useState<number>(() => getPageSizeFromUrl());
     const [page, setPage] = useState(1);
     const [sort, setSort] = useState<{ key: SortKey; direction: SortDirection }>({key: 'version', direction: 'desc'});
@@ -102,33 +107,23 @@ export function TagView({data, loading = false}: Props) {
         }
 
         const filteredByVariant = data.tags.filter(tag => {
-            if (variantsFilter.length === 0) {
+            if (variantsCheck.length === 0) {
                 return true;
             }
-            return tag.variants?.some(variant => variantsFilter.includes(variant)) ?? false;
+            return tag.variants?.some(variant => variantsCheck.includes(variant)) ?? false;
         });
 
         if (!trimmed) return filteredByVariant;
 
         const scored = filteredByVariant
-            .map((image) => ({pkg: image, itemRank: rankItem(image.tag, trimmed, {threshold: rankings.WORD_STARTS_WITH})}))
+            .map((image) => ({
+                pkg: image,
+                itemRank: rankItem(image.tag, trimmed, {threshold: rankings.WORD_STARTS_WITH})
+            }))
             .filter((x) => x.itemRank.passed);
         scored.sort((a, b) => compareItems(a.itemRank, b.itemRank));
         return scored.map((x) => x.pkg);
-    }, [trimmed, data, variantsFilter]);
-
-    const variants = useMemo(() => {
-        if (!data || !data.tags) {
-            return []
-        }
-        const variantSet = new Set<string>();
-        data.tags.forEach(tag => {
-            tag.variants?.forEach(variant => {
-                variantSet.add(variant);
-            });
-        });
-        return Array.from(variantSet).map(variant => ({value: variant, label: variant}));
-    }, [data]);
+    }, [trimmed, data, variantsCheck]);
 
     const sortedTags = useMemo(() => {
         const items = [...filteredTags];
@@ -162,6 +157,10 @@ export function TagView({data, loading = false}: Props) {
         return items;
     }, [filteredTags, sort.direction, sort.key]);
 
+    const allPlatforms = useMemo(() => uniq(data?.tags?.flatMap((t) => t.platforms) ?? []).sort(), [data?.tags]);
+    const allVariants = useMemo(() => uniq(data?.tags?.flatMap((t) => t.variants ?? []) ?? []).sort(), [data?.tags]);
+
+
     const totalPages = Math.max(1, Math.ceil(sortedTags.length / pageSize));
     const safePage = Math.min(Math.max(page, 1), totalPages);
 
@@ -190,17 +189,6 @@ export function TagView({data, loading = false}: Props) {
         });
     };
 
-    const handleVariantTagClick = (variant: string) => {
-        setVariantsFilter((current) => {
-            if (current.includes(variant)) {
-                return current.filter((v) => v !== variant);
-            } else {
-                return [...current, variant];
-            }
-        });
-        setPage(1);
-    }
-
     const handlePageSizeChange = (value: string | null) => {
         if (!value) {
             return;
@@ -216,129 +204,130 @@ export function TagView({data, loading = false}: Props) {
     };
 
     return (
-        <Paper p="md" radius="md" withBorder style={{overflowX: 'auto'}}>
-            <Flex justify={"space-between"} align="flex-end" gap="md" pb={10}>
-                <Flex gap="md" align="flex-end" wrap="wrap" style={{flex: 1}}>
-                    <TextInput
-                        value={search}
-                        onChange={(event) => {
-                            setSearch(event.currentTarget.value);
-                            setPage(1);
-                        }}
-                        leftSection={loading ? <Loader size={14} color="#2496ED"/> :
-                            <IconSearch size={16} color={colourTheme.brand}/>}
-                        placeholder={"Search..."}
-                        disabled={loading}
-                    />
-                    <MultiSelect
-                        label="Variant"
-                        placeholder="Pick value"
-                        data={variants}
-                        value={variantsFilter}
-                        onChange={(value) => {
-                            setVariantsFilter(value);
-                            setPage(1);
-                        }}
-                        clearable
+        <Grid overflow="visible">
+            <Grid.Col span={{base: 12, md: 3}}>
+                {/* Sticky below the header; scrolls on its own if the facets are taller than the viewport */}
+                <Box pos="sticky" top="calc(var(--app-shell-header-offset, 0rem) + var(--mantine-spacing-md))">
+                    <ScrollArea.Autosize
+                        mah="calc(100vh - var(--app-shell-header-offset, 0rem) - 2 * var(--mantine-spacing-md))"
+                        type="auto" offsetScrollbars>
+                        <Stack gap="lg"><Stack gap={0}>
+                            <Flex>
+                                <Text>Platform</Text>
+                                {platforms.length > 0 && (
+                                    <Button variant="subtle" size="xs" ml="auto"
+                                            onClick={() => setPlatforms([])}>
+                                        Clear
+                                    </Button>
+                                )}
+                            </Flex>
+                            <Checkbox.Group label="" value={platforms} onChange={setPlatforms}>
+                                <Stack gap={6} mt="xs">
+                                    {allPlatforms.map((p) => (
+                                        <Checkbox key={p} value={p}
+                                                  label={p}
+                                                  styles={{label: {fontFamily: 'var(--mantine-font-family-monospace)'}}}/>
+                                    ))}
+                                </Stack>
+                            </Checkbox.Group>
+                        </Stack>
+                            {allVariants.length > 0 && (
+                                <Stack gap={0}>
+                                    <Flex>
+                                        <Text>Variant</Text>
+                                        {variantsCheck.length > 0 && (
+                                            <Button variant="subtle" size="xs" ml="auto"
+                                                    onClick={() => setVariants([])}>
+                                                Clear
+                                            </Button>
+                                        )}
+                                    </Flex>
+                                    <Checkbox.Group value={variantsCheck} onChange={setVariants}>
+                                        <Stack gap={6} mt="xs">
+                                            {allVariants.map((v) => (
+                                                <Checkbox key={v} value={v} label={v}/>
+                                            ))}
+                                        </Stack>
+                                    </Checkbox.Group>
+                                </Stack>
+                            )}
+                        </Stack>
+                    </ScrollArea.Autosize>
+                </Box>
+            </Grid.Col>
 
-                        renderPill={({option, onRemove}) => {
-                            return (
-                                <Pill withRemoveButton onRemove={onRemove}
-                                      bg={platformColorMap[option?.value.toString()] ?? 'gray'}
-                                      c={"white"}
-                                      fw={800}
-                                      tt={"uppercase"}
-                                >
-                                    {option?.label}
-                                </Pill>
-                            );
-                        }}
-                    />
-                </Flex>
-                <Text> {filteredTags.length}/{data?.tags.length ?? 0} tags</Text>
-            </Flex>
+            <Grid.Col span={{base: 12, md: 9}}>
+                <TextInput mb="sm" aria-label="Filter tags" leftSection={<IconSearch size={16}/>}
+                           placeholder="Filter tags, e.g. 16-alpine or a digest"
+                           value={search} onChange={(e) => setSearch(e.currentTarget.value)}/>
+                {/*<Card p={0} style={{overflowX: 'auto'}}>*/}
 
-            <Group justify="space-between" align="center" mt="xs" mb="md">
-                <Text size="sm" c="dimmed">
-                    Showing {paginatedTags.length > 0 ? (safePage - 1) * pageSize + 1 : 0}-{Math.min(safePage * pageSize, sortedTags.length)} of {sortedTags.length} tags
-                </Text>
-                <Select
-                    value={pageSize.toString()}
-                    onChange={handlePageSizeChange}
-                    data={PAGE_SIZE_OPTIONS.map((size) => ({value: size.toString(), label: `${size} per page`}))}
-                    placeholder="Page size"
-                    allowDeselect={false}
-                    w={150}
-                />
-            </Group>
 
-            {sortedTags.length > 1 && (
-                <Group justify="center" mb="md">
-                    <Pagination total={totalPages} value={safePage} onChange={setPage} size="sm"/>
+                <Group justify="space-between" align="center" mt="xs" mb="md">
+                    <Text size="sm" c="dimmed">
+                        Showing {paginatedTags.length > 0 ? (safePage - 1) * pageSize + 1 : 0}-{Math.min(safePage * pageSize, sortedTags.length)} of {sortedTags.length} tags
+                    </Text>
+
                 </Group>
-            )}
+                <Card p={0} style={{overflowX: 'auto'}}>
+                    <Table>
+                        <Table.Thead>
+                            <Table.Tr>
+                                <Table.Th w={400} onClick={() => handleSort('tag')} style={{cursor: 'pointer'}}>
+                                    <Flex align="center" gap={4}>
+                                        <Text>Tag</Text>
+                                        {getSortIcon(sort.key === 'tag', sort.direction)}
+                                    </Flex>
+                                </Table.Th>
+                                <Table.Th w={100} onClick={() => handleSort('version')} style={{cursor: 'pointer'}}>
+                                    <Flex align="center" gap={4}>
+                                        <Text>Version</Text>
+                                        {getSortIcon(sort.key === 'version', sort.direction)}
+                                    </Flex>
+                                </Table.Th>
+                                {SHOW_VARIANTS && (
+                                    <Table.Th w={100} onClick={() => handleSort('variant')} style={{cursor: 'pointer'}}>
+                                        <Flex align="center" gap={4}>
+                                            <Text>Variant</Text>
+                                            {getSortIcon(sort.key === 'variant', sort.direction)}
+                                        </Flex>
+                                    </Table.Th>)}
+                                {/*<Table.Th>Digest</Table.Th>*/}
+                                {/*<Table.Th>Platform(s)</Table.Th>*/}
+                                <Table.Th>Size</Table.Th>
+                                <Table.Th onClick={() => handleSort('created')} style={{cursor: 'pointer'}}>
+                                    <Flex align="center" gap={4}>
+                                        <Text>Created</Text>
+                                        {getSortIcon(sort.key === 'created', sort.direction)}
+                                    </Flex>
+                                </Table.Th>
+                                <Table.Th w={80}/>
+                            </Table.Tr>
+                        </Table.Thead>
+                        <Table.Tbody>
+                            {paginatedTags.map((tag) => {
+                                const pre = isPreRelease(tag.version ?? "")
+                                return (
+                                    <Table.Tr key={`${tag.tag}-${tag.digest}`}>
+                                        <Table.Td>
+                                            <Group>
+                                                <Tooltip label={tag.tag}>
+                                                    <Text ff={"monospace"} truncate={"end"}>
+                                                        {tag.tag}
+                                                    </Text>
+                                                </Tooltip>
+                                                <Tooltip label={"Pre-release version"} withArrow>
+                                                    <div>
+                                                        {pre && <IconFlask size={18} color={"gray"}/>}
+                                                    </div>
+                                                </Tooltip>
+                                            </Group>
+                                        </Table.Td>
+                                        <Table.Td>
+                                            <Code>{tag.version ?? '—'}</Code>
+                                        </Table.Td>
 
-            <Table striped highlightOnHover>
-                <Table.Thead>
-                    <Table.Tr>
-                        <Table.Th w={350} onClick={() => handleSort('tag')} style={{cursor: 'pointer'}}>
-                            <Flex align="center" gap={4}>
-                                <Text>Tag</Text>
-                                {getSortIcon(sort.key === 'tag', sort.direction)}
-                            </Flex>
-                        </Table.Th>
-                        <Table.Th w={100} onClick={() => handleSort('version')} style={{cursor: 'pointer'}}>
-                            <Flex align="center" gap={4}>
-                                <Text>Version</Text>
-                                {getSortIcon(sort.key === 'version', sort.direction)}
-                            </Flex>
-                        </Table.Th>
-                        {SHOW_VARIANTS && (
-                            <Table.Th w={100} onClick={() => handleSort('variant')} style={{cursor: 'pointer'}}>
-                                <Flex align="center" gap={4}>
-                                    <Text>Variant</Text>
-                                    {getSortIcon(sort.key === 'variant', sort.direction)}
-                                </Flex>
-                            </Table.Th>)}
-                        {/*<Table.Th>Digest</Table.Th>*/}
-                        <Table.Th>Platform(s)</Table.Th>
-                        <Table.Th>Size</Table.Th>
-                        <Table.Th onClick={() => handleSort('created')} style={{cursor: 'pointer'}}>
-                            <Flex align="center" gap={4}>
-                                <Text>Created</Text>
-                                {getSortIcon(sort.key === 'created', sort.direction)}
-                            </Flex>
-                        </Table.Th>
-                        <Table.Th w={80}/>
-                    </Table.Tr>
-                </Table.Thead>
-                <Table.Tbody>
-                    {paginatedTags.map((tag) => {
-                        const pre = isPreRelease(tag.version ?? "")
-                        return (
-                            <Table.Tr key={`${tag.tag}-${tag.digest}`}>
-                                <Table.Td>
-                                    <Group>
-                                        <Tooltip label={tag.tag}>
-                                            <Text ff={"monospace"} truncate={"end"}>
-                                                {tag.tag}
-                                            </Text>
-                                        </Tooltip>
-                                        <Tooltip label={"Pre-release version"} withArrow>
-                                            <div>
-                                                {pre && <IconFlask size={18} color={"gray"}/>}
-                                            </div>
-                                        </Tooltip>
-                                    </Group>
-                                </Table.Td>
-                                <Table.Td>
-                                    <Code>{tag.version ?? '—'}</Code>
-                                </Table.Td>
-                                {SHOW_VARIANTS && (<Table.Td>
-                                    <VariantBadges variants={tag.variants ?? []}
-                                                   onclick={(val) => handleVariantTagClick(val)}/>
-                                </Table.Td>)}
-                                {/*<Table.Td>
+                                        {/*<Table.Td>
                                 <Tooltip label={tag.digest} withArrow>
                                     <Text size="xs" c="dimmed" ff="monospace" style={{cursor: 'default'}}>
                                         {tag.digest !== 'unknown'
@@ -347,96 +336,148 @@ export function TagView({data, loading = false}: Props) {
                                     </Text>
                                 </Tooltip>
                             </Table.Td>*/}
-                                <Table.Td>
-                                    <PlatformBadges platforms={tag.platforms}/>
-                                </Table.Td>
-                                <Table.Td>
-                                    <Text size="sm">{formatBytes(tag.size)}</Text>
-                                </Table.Td>
-                                <Table.Td>
-                                    <Text size="xs" c="dimmed">
-                                        {formatDate(tag.created_at)}
-                                    </Text>
-                                </Table.Td>
-                                <Table.Td>
-                                    <CopyButton value={`${data?.name}:${tag.tag}`} timeout={2000}>
-                                        {({copied, copy}) => (
-                                            <Tooltip
-                                                label={copied ? 'Copied!' : 'Copy name and tag'}
-                                                withArrow
-                                                position="top"
+                                        {/*<Table.Td>*/}
+                                        {/*    <PlatformBadges platforms={tag.platforms}/>*/}
+                                        {/*</Table.Td>*/}
+                                        <Table.Td>
+                                            <Text size="sm">{formatBytes(tag.size)}</Text>
+                                        </Table.Td>
+                                        <Table.Td>
+                                            <Text size="xs" c="dimmed">
+                                                {formatDate(tag.created_at)}
+                                            </Text>
+                                        </Table.Td>
+                                        <Table.Td>
+                                            <CopyButton value={`${data?.name}:${tag.tag}`} timeout={2000}>
+                                                {({copied, copy}) => (
+                                                    <Tooltip
+                                                        label={copied ? 'Copied!' : 'Copy name and tag'}
+                                                        withArrow
+                                                        position="top"
+                                                    >
+                                                        <ActionIcon
+                                                            color={copied ? 'teal' : 'gray'}
+                                                            variant="subtle"
+                                                            onClick={copy}
+                                                            size="sm"
+                                                        >
+                                                            {copied ? <IconCheck size={16}/> : <IconCopy size={16}/>}
+                                                        </ActionIcon>
+                                                    </Tooltip>
+                                                )}
+                                            </CopyButton>
+                                            <CopyButton
+                                                value={`docker pull ${getUrlString(config?.url ?? "http://docker.io")}/${data?.namespace_name ?? "library"}/${data?.name}:${tag.tag}`}
+                                                timeout={2000}
                                             >
-                                                <ActionIcon
-                                                    color={copied ? 'teal' : 'gray'}
-                                                    variant="subtle"
-                                                    onClick={copy}
-                                                    size="sm"
-                                                >
-                                                    {copied ? <IconCheck size={16}/> : <IconCopy size={16}/>}
-                                                </ActionIcon>
-                                            </Tooltip>
-                                        )}
-                                    </CopyButton>
-                                    <CopyButton
-                                        value={`docker pull ${getUrlString(config?.url ?? "http://docker.io")}/${data?.namespace_name ?? "library"}/${data?.name}:${tag.tag}`}
-                                        timeout={2000}
-                                    >
-                                        {({copied, copy}) => (
-                                            <Tooltip
-                                                label={copied ? 'Copied!' : 'Copy command'}
-                                                withArrow
-                                                position="top"
-                                            >
-                                                <ActionIcon
-                                                    color={copied ? 'teal' : 'gray'}
-                                                    variant="subtle"
-                                                    onClick={copy}
-                                                    size="sm"
-                                                >
-                                                    {copied ? <IconCheck size={16}/> : <IconTerminal size={16}/>}
-                                                </ActionIcon>
-                                            </Tooltip>
-                                        )}
-                                    </CopyButton>
-                                </Table.Td>
-                            </Table.Tr>
-                        )
-                    })}
-                </Table.Tbody>
+                                                {({copied, copy}) => (
+                                                    <Tooltip
+                                                        label={copied ? 'Copied!' : 'Copy command'}
+                                                        withArrow
+                                                        position="top"
+                                                    >
+                                                        <ActionIcon
+                                                            color={copied ? 'teal' : 'gray'}
+                                                            variant="subtle"
+                                                            onClick={copy}
+                                                            size="sm"
+                                                        >
+                                                            {copied ? <IconCheck size={16}/> :
+                                                                <IconTerminal size={16}/>}
+                                                        </ActionIcon>
+                                                    </Tooltip>
+                                                )}
+                                            </CopyButton>
+                                        </Table.Td>
+                                    </Table.Tr>
+                                )
+                            })}
+                        </Table.Tbody>
 
-            </Table>
-            {loading && (
-                <Center p={40}>
-                    <Stack align={"center"}>
-                        <Loader color="#2496ED"/>
-                        <Text>Loading...</Text>
-                    </Stack>
-                </Center>
-            )}
-            {sortedTags.length < 1 && !loading && (
-                <EmptyState
-                    withIndicatorBackground
-                    icon={<IconPackage/>}
-                    title="No tags found"
-                    pt={40}
-                    pb={40}
-                >
-                    <EmptyState.Description>
-                        There are no tags for this image available right now.
+                    </Table>
+                    {loading && (
+                        <Center p={40}>
+                            <Stack align={"center"}>
+                                <Loader color="#2496ED"/>
+                                <Text>Loading...</Text>
+                            </Stack>
+                        </Center>
+                    )}
+                    {sortedTags.length < 1 && !loading && (
+                        <EmptyState
+                            withIndicatorBackground
+                            icon={<IconPackage/>}
+                            title="No tags found"
+                            pt={40}
+                            pb={40}
+                        >
+                            <EmptyState.Description>
+                                There are no tags for this image available right now.
 
-                    </EmptyState.Description>
-                    <EmptyState.Actions>
-                        {/*<Button variant="default">Refresh</Button>*/}
-                    </EmptyState.Actions>
-                </EmptyState>
-            )}
+                            </EmptyState.Description>
+                            <EmptyState.Actions>
+                                {/*<Button variant="default">Refresh</Button>*/}
+                            </EmptyState.Actions>
+                        </EmptyState>
+                    )}
 
-            {sortedTags.length > 1 && (
-                <Group justify="center" mt="md">
-                    <Pagination total={totalPages} value={safePage} onChange={setPage} size="sm"/>
-                </Group>
-            )}
+                    {sortedTags.length > 1 && (
+                        <Group justify="center" mt="md" mb={"md"}>
+                            <Pagination total={totalPages} value={safePage} onChange={setPage} size="sm"/>
+                            <Select
+                                value={pageSize.toString()}
+                                onChange={handlePageSizeChange}
+                                data={PAGE_SIZE_OPTIONS.map((size) => ({
+                                    value: size.toString(),
+                                    label: `${size} per page`
+                                }))}
+                                placeholder="Page size"
+                                allowDeselect={false}
+                                size={"xs"}
+                                w={150}
+                            />
+                        </Group>
+                    )}
 
-        </Paper>
+                </Card>
+                {/*<Table>
+                                <Table.Thead>
+                                    <Table.Tr>
+                                        <Table.Th>Tag</Table.Th>
+                                        <Table.Th>Digest</Table.Th>
+                                        <Table.Th>Digest</Table.Th>
+                                        <Table.Th>Platforms</Table.Th>
+                                        <Table.Th ta="right">Size</Table.Th>
+                                        <Table.Th ta="right">Pushed</Table.Th>
+                                    </Table.Tr>
+                                </Table.Thead>
+                                <Table.Tbody>
+                                    {shown.map((r) => (
+                                        <Table.Tr key={r.digest}>
+                                            <Table.Td>
+                                                <Group gap={6}>{r.tags.map((t) => (
+                                                    <Badge key={t} ff="monospace"
+                                                           variant={t === data?.latest ? 'filled' : 'default'}>{t}</Badge>
+                                                ))}</Group>
+                                            </Table.Td>
+                                            <Table.Td><Group gap={0} wrap="nowrap"><Text ff="monospace" size="xs"
+                                                                                         c="dimmed">{shortDigest(r.digest)}</Text><Copyable
+                                                value={r.digest}/></Group></Table.Td>
+                                            <Table.Td><Group gap={4}>{r.platforms.map((p) => <Badge key={p}
+                                                                                                    ff="monospace"
+                                                                                                    variant="light"
+                                                                                                    color="gray">{p}</Badge>)}</Group></Table.Td>
+                                            <Table.Td ta="right" ff="monospace" fz="sm">{size(r.size)}</Table.Td>
+                                            <Table.Td ta="right" c="dimmed" fz="sm">{ago(r.created_at)}</Table.Td>
+                                        </Table.Tr>
+                                    ))}
+                                </Table.Tbody>
+                            </Table>
+                            {rows.length === 0 &&
+                                <Text c="dimmed" ta="center" p="xl">No tags match these filters.</Text>}*/}
+                {/*</Card>*/}
+
+            </Grid.Col>
+        </Grid>
     )
 }

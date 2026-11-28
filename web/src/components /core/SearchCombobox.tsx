@@ -51,7 +51,7 @@ export function SearchCombobox({
                                    emptyMessage = 'No matches',
                                    placeholder = 'Search…',
                                    disabled = false,
-                                   width = 900,
+                                   width = 1200,
                                    goButtonLabel = '→ Go',
                                }: SearchComboboxProps) {
     const combobox = useCombobox();
@@ -69,7 +69,7 @@ export function SearchCombobox({
                 store={combobox}
                 onOptionSubmit={handleSubmit}
                 styles={{
-                    dropdown: { backgroundColor: '#17191e', border: '1px solid #24303a', padding: 0, marginTop:-10 },
+                    dropdown: { border: '1px solid #24303a', padding: 0, marginTop:-10 },
                 }} radius={0}
 
             >
@@ -90,11 +90,12 @@ export function SearchCombobox({
                         disabled={disabled}
                         leftSection={isLoading ? <Loader size={14} color="#2496ED" /> : <IconSearch size={16} color={colourTheme.brand} />}
                         rightSectionWidth={90}
-                        radius={0}
+                        radius={8}
                         rightSection={
                             <Button
                                 size="sm"
-                                radius={0}
+                                // radius={0}
+                                mt={-2}
                                 styles={{ root: { height: '100%', width: '100%', backgroundColor:colourTheme.brand } }}
                                 onClick={() => trimmed && allowFreeTextSubmit && handleSubmit(trimmed)}
                             >
@@ -102,12 +103,12 @@ export function SearchCombobox({
                             </Button>
                         }
                         styles={{
-                            input: { backgroundColor: '#0d0f12', border: '1px solid #24303a', color: '#e8edf1', height: 52 },
+                            input: { border: '1px solid #24303a', height: 52 },
                         }}
                     />
                 </Combobox.Target>
 
-                <Combobox.Dropdown>
+                <Combobox.Dropdown style={{borderRadius:"8px", marginTop: "1px"}}>
                     <Combobox.Options mah={360} style={{ overflowY: 'auto' }}>
                         {isError && (
                             <Combobox.Empty>
@@ -130,7 +131,8 @@ export function SearchCombobox({
                                                 <Combobox.Option
                                                     value={opt.value}
                                                     key={opt.value}
-                                                    style={{ padding: '12px 16px', borderBottom: '1px solid #1c232b' }}
+                                                    style={{borderRadius:0, padding: '12px 16px', borderBottom: '1px solid #1c232b' }}
+
                                                 >
                                                     {opt.content}
                                                 </Combobox.Option>

@@ -38,6 +38,7 @@ export interface Image {
     namespace_name: string
     latest?: string
     registry: string
+    tags_count: number
 }
 
 
