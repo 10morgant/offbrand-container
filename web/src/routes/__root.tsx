@@ -29,17 +29,18 @@ import {
 import {QueryClient, QueryClientProvider, useQuery} from '@tanstack/react-query'
 
 import '../styles.css'
-import '@mantine/core/styles.css'
+import '@mantine/core/styles.css';
+// ‼️ import code-highlight styles after core package styles
+import '@mantine/code-highlight/styles.css';
 import {RegistryProvider, useRegistryContext} from "#/context/RegistryContext.tsx";
-import {colourTheme} from "#/config/colours.ts";
 import {IconBrandDocker} from "@tabler/icons-react";
 import {fetchLastUpdatedOptions, fetchRegistriesOptions} from "#/logic/queries.ts";
 import {formatDate} from "#/logic/utils.ts";
 import type {Registry} from "#/logic/types.ts";
-import {Apps} from "#/components /core/Apps.tsx";
 import '@fontsource/ibm-plex-sans/400.css'; // + 500, 600
 import '@fontsource/ibm-plex-mono/400.css';
-import {WaffleMenu} from "#/components /WaffleMenu.tsx"; // + 500
+import {WaffleMenu} from "#/components /WaffleMenu.tsx";
+import {CodeHighlightAdapterProvider, createShikiAdapter} from "@mantine/code-highlight"; // + 500
 
 const queryClient = new QueryClient()
 
@@ -170,6 +171,9 @@ export const cssVariablesResolver: CSSVariablesResolver = () => ({
         '--mantine-color-default-border': '#dedad0',
         '--mantine-color-default-hover': '#efece4',
         '--mantine-color-placeholder': '#6b6862',
+        '--mantine-color-red': '#C24141',
+        '--mantine-color-green': '#2F8F55',
+        '--mantine-color-orange': '#C98A1B',
     },
     dark: {},
 });
@@ -207,18 +211,6 @@ function AppHeader() {
                     </Group>
                     <Group>
                         <Text> Last updated: {formatDate(last_updated?.timestamp ?? "Unable to connect")} </Text>
-                        {/*<Text>Registry: </Text>
-                        <Select
-                            data={registries?.map((reg) => (
-                                {label: reg.display_name, value: reg.url}
-                            )) ?? []}
-                            value={config?.url ?? "??"}
-                            onChange={(val, option) => {
-                                if (val) {
-                                    setConfig({url: val, name: option.label})
-                                }
-                            }}
-                        />*/}
                     </Group>
 
                 </Group>
@@ -227,19 +219,35 @@ function AppHeader() {
     )
 }
 
+// Shiki requires async code to load the highlighter
+async function loadShiki() {
+    const {createHighlighter} = await import('shiki');
+    const shiki = await createHighlighter({
+        langs: ['dockerfile', 'docker', 'yaml'],
+        // You can load supported themes here
+        themes: [],
+    });
+
+    return shiki;
+}
+
+const shikiAdapter = createShikiAdapter(loadShiki);
+
 function RootComponent() {
     return (
         <MantineProvider theme={theme} cssVariablesResolver={cssVariablesResolver} forceColorScheme="light">
-            <QueryClientProvider client={queryClient}>
-                <RegistryProvider>
-                    <AppShell header={{height: 60}}>
-                        <AppHeader/>
-                        <AppShell.Main>
-                            <Outlet/>
-                        </AppShell.Main>
-                    </AppShell>
-                </RegistryProvider>
-            </QueryClientProvider>
+            <CodeHighlightAdapterProvider adapter={shikiAdapter}>
+                <QueryClientProvider client={queryClient}>
+                    <RegistryProvider>
+                        <AppShell header={{height: 60}}>
+                            <AppHeader/>
+                            <AppShell.Main>
+                                <Outlet/>
+                            </AppShell.Main>
+                        </AppShell>
+                    </RegistryProvider>
+                </QueryClientProvider>
+            </CodeHighlightAdapterProvider>
         </MantineProvider>
     )
 }

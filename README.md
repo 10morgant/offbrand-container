@@ -84,6 +84,32 @@ You can add as many registries as required.
 
 ## Development
 
+### Check a Dockerfile or Compose file
+
+`POST /api/check?url=<registry-url>` accepts JSON with a `content` string. The
+endpoint detects a Dockerfile or Compose file and returns `type` and an `images`
+list. Each result includes the original `image`, the cache `registry`,
+normalized `repository`, `tag`, `status`, and an optional `reason`.
+
+The selected registry URL is used for unqualified images. An image with an
+explicit registry host uses the cached registry with that host instead. If
+multiple cache URLs match that host, the image is `uncheckable`. Untagged
+images use `latest`; unqualified names use the `library` namespace.
+
+Statuses are `satisfied` (image and tag found), `missing` (image found but tag
+not found), `unavailable` (image not found), and `uncheckable` (for example,
+an unresolved variable or digest-pinned image). Compose variable defaults and
+Dockerfile global `ARG` defaults are resolved; environment files and build
+arguments are not loaded. Dockerfile stage references and `scratch` are not
+registry images. Compose build contexts and additional files referenced by
+`include` or `extends` are not read.
+
+```bash
+curl -X POST 'http://localhost:8001/api/check?url=http%3A%2F%2F0.0.0.0%3A5000' \
+  -H 'Content-Type: application/json' \
+  -d '{"content":"FROM nginx:latest"}'
+```
+
 ### Backend
 
 ```bash

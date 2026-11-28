@@ -1,5 +1,19 @@
 export type ViewType = "grid" | "list"
 
+export interface CheckResult {
+    type: "dockerfile" | "yaml"
+    images: CheckImage[]
+}
+
+export interface CheckImage {
+    image: string
+    registry: string
+    repository: string
+    tag: string
+    status: "satisfied" | "missing" | "unavailable" | "uncheckable"
+    reason: string
+}
+
 export interface NamespacesRoot {
     total: number
     limit: number
@@ -66,5 +80,6 @@ export interface Registry {
 }
 
 export interface LastUpdated {
-    timestamp:string
+    timestamp: string
 }
+

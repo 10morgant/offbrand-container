@@ -4,9 +4,10 @@ from pathlib import Path
 
 from fastapi import APIRouter, FastAPI, Depends, HTTPException, Query
 from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field
 from shared.models import Image, ImageDBOtoRead, ImagePage, ImageRead, ImageTags, LastUpdated, Namespace, NamespacePage, NamespaceRead, Stats
-from typing import Optional
-from sqlmodel import SQLModel, select, func
+from typing import Literal, Optional
+from sqlmodel import SQLModel, col, select, func
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from sqlalchemy.ext.asyncio import create_async_engine
@@ -15,6 +16,7 @@ from sqlalchemy.orm import selectinload
 # from collector.src.collector.collect import collect
 
 from shared.utils import read_registries
+from check import CheckInputError, extract_images, registry_host
 
 
 DEFAULT_DB_URL = "postgresql+psycopg2://appuser:StrongPassword123@localhost:5432/docker"
@@ -203,6 +205,115 @@ async def list_images(
     ]
 
     return ImagePage(total=total, limit=limit, offset=offset, items=items)
+
+
+class CheckRequest(BaseModel):
+    content: str = Field(min_length=1)
+
+
+class CheckResult(BaseModel):
+    image: str
+    registry: str | None
+    repository: str | None
+    tag: str | None
+    status: Literal["satisfied", "missing", "unavailable", "uncheckable"]
+    reason: str | None = None
+
+
+class CheckResponse(BaseModel):
+    type: Literal["dockerfile", "yaml"]
+    images: list[CheckResult]
+
+
+@router.post("/check", response_model=CheckResponse)
+async def check(
+    request: CheckRequest,
+    url: str = Query(min_length=1),
+    session: AsyncSession = Depends(get_session),
+):
+    try:
+        file_type, references = extract_images(request.content)
+    except CheckInputError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    registry_urls = {url}
+    if any(reference.registry for reference in references):
+        result = await session.exec(select(Image.src_registry).distinct())
+        registry_urls.update(result.all())
+
+    selected_registries = []
+    reasons = []
+    for reference in references:
+        reason = reference.reason
+        registry: str | None = url
+        if reference.registry:
+            matches = {
+                candidate for candidate in registry_urls
+                if registry_host(candidate) == reference.registry.lower()
+            }
+            if len(matches) > 1:
+                reason = "Multiple cached registries match the image registry"
+                registry = None
+            elif matches:
+                registry = matches.pop()
+            else:
+                registry = reference.registry
+                reason = f"No registry matches \"{reference.registry}\""
+        selected_registries.append(registry)
+        reasons.append(reason)
+
+    repositories = list({ref.repository for ref in references if ref.repository is not None})
+    cached_images: dict[tuple[str, str], set[int]] = {}
+    for start in range(0, len(repositories), 400):
+        batch = repositories[start:start + 400]
+        result = await session.exec(
+            select(Image)
+            .where(col(Image.src_registry).in_(registry_urls))
+            .where(col(Image.qualified_name).in_(batch))
+        )
+        for image in result.all():
+            if image.id is not None:
+                cached_images.setdefault((image.src_registry, image.qualified_name), set()).add(image.id)
+
+    image_ids = {image_id for ids in cached_images.values() for image_id in ids}
+    wanted_tags = list({ref.tag for ref in references if ref.tag is not None})
+    cached_tags = set()
+    image_ids_list = list(image_ids)
+    for start in range(0, len(image_ids_list), 400):
+        for tag_start in range(0, len(wanted_tags), 400):
+            result = await session.exec(
+                select(ImageTags.image_id, ImageTags.name)
+                .where(col(ImageTags.image_id).in_(image_ids_list[start:start + 400]))
+                .where(col(ImageTags.name).in_(wanted_tags[tag_start:tag_start + 400]))
+            )
+            cached_tags.update(result.all())
+
+    items = []
+    for reference, registry, reason in zip(references, selected_registries, reasons):
+        image_ids_for_reference = (
+            cached_images.get((registry, reference.repository), set())
+            if registry is not None and reference.repository is not None else set()
+        )
+        status: Literal["satisfied", "missing", "unavailable", "uncheckable"]
+        if reason:
+            status = "uncheckable"
+        elif not image_ids_for_reference:
+            status = "unavailable"
+            reason = f"No images for the: {reference.repository}"   
+        elif not any((image_id, reference.tag) in cached_tags for image_id in image_ids_for_reference):
+            status = "missing"
+            reason = f"Tag \"{reference.tag}\" not found: {reference.repository}"
+        else:
+            status = "satisfied"
+        items.append(CheckResult(
+            image=reference.original,
+            registry=registry,
+            repository=reference.repository,
+            tag=reference.tag,
+            status=status,
+            reason=reason,
+        ))
+    return CheckResponse(type=file_type, images=items)
 
 
 @router.get("/namespaces/{namespace:str}/images/{image:str}", response_model=ImageRead)

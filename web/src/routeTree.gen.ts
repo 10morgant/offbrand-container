@@ -11,10 +11,10 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as NamespaceIndexRouteImport } from './routes/$namespace/index'
+import { Route as CheckIndexRouteImport } from './routes/check/index'
 import { Route as NamespacesIndexRouteImport } from './routes/namespaces/index'
 import { Route as NamespacesPageRouteImport } from './routes/namespaces/$page'
 import { Route as NamespaceImageIndexRouteImport } from './routes/$namespace/$image/index'
-import { Route as NamespaceImageIndex1RouteImport } from './routes/$namespace/$image/index1'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -24,6 +24,11 @@ const IndexRoute = IndexRouteImport.update({
 const NamespaceIndexRoute = NamespaceIndexRouteImport.update({
   id: '/$namespace/',
   path: '/$namespace/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CheckIndexRoute = CheckIndexRouteImport.update({
+  id: '/check/',
+  path: '/check/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const NamespacesIndexRoute = NamespacesIndexRouteImport.update({
@@ -41,26 +46,21 @@ const NamespaceImageIndexRoute = NamespaceImageIndexRouteImport.update({
   path: '/$namespace/$image/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const NamespaceImageIndex1Route = NamespaceImageIndex1RouteImport.update({
-  id: '/$namespace/$image/index1',
-  path: '/$namespace/$image/index1',
-  getParentRoute: () => rootRouteImport,
-} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/namespaces/$page': typeof NamespacesPageRoute
   '/$namespace/': typeof NamespaceIndexRoute
+  '/check/': typeof CheckIndexRoute
   '/namespaces/': typeof NamespacesIndexRoute
-  '/$namespace/$image/index1': typeof NamespaceImageIndex1Route
   '/$namespace/$image/': typeof NamespaceImageIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/namespaces/$page': typeof NamespacesPageRoute
   '/$namespace': typeof NamespaceIndexRoute
+  '/check': typeof CheckIndexRoute
   '/namespaces': typeof NamespacesIndexRoute
-  '/$namespace/$image/index1': typeof NamespaceImageIndex1Route
   '/$namespace/$image': typeof NamespaceImageIndexRoute
 }
 export interface FileRoutesById {
@@ -68,8 +68,8 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/namespaces/$page': typeof NamespacesPageRoute
   '/$namespace/': typeof NamespaceIndexRoute
+  '/check/': typeof CheckIndexRoute
   '/namespaces/': typeof NamespacesIndexRoute
-  '/$namespace/$image/index1': typeof NamespaceImageIndex1Route
   '/$namespace/$image/': typeof NamespaceImageIndexRoute
 }
 export interface FileRouteTypes {
@@ -78,24 +78,24 @@ export interface FileRouteTypes {
     | '/'
     | '/namespaces/$page'
     | '/$namespace/'
+    | '/check/'
     | '/namespaces/'
-    | '/$namespace/$image/index1'
     | '/$namespace/$image/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/namespaces/$page'
     | '/$namespace'
+    | '/check'
     | '/namespaces'
-    | '/$namespace/$image/index1'
     | '/$namespace/$image'
   id:
     | '__root__'
     | '/'
     | '/namespaces/$page'
     | '/$namespace/'
+    | '/check/'
     | '/namespaces/'
-    | '/$namespace/$image/index1'
     | '/$namespace/$image/'
   fileRoutesById: FileRoutesById
 }
@@ -103,8 +103,8 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   NamespacesPageRoute: typeof NamespacesPageRoute
   NamespaceIndexRoute: typeof NamespaceIndexRoute
+  CheckIndexRoute: typeof CheckIndexRoute
   NamespacesIndexRoute: typeof NamespacesIndexRoute
-  NamespaceImageIndex1Route: typeof NamespaceImageIndex1Route
   NamespaceImageIndexRoute: typeof NamespaceImageIndexRoute
 }
 
@@ -122,6 +122,13 @@ declare module '@tanstack/react-router' {
       path: '/$namespace'
       fullPath: '/$namespace/'
       preLoaderRoute: typeof NamespaceIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/check/': {
+      id: '/check/'
+      path: '/check'
+      fullPath: '/check/'
+      preLoaderRoute: typeof CheckIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/namespaces/': {
@@ -145,13 +152,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof NamespaceImageIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/$namespace/$image/index1': {
-      id: '/$namespace/$image/index1'
-      path: '/$namespace/$image/index1'
-      fullPath: '/$namespace/$image/index1'
-      preLoaderRoute: typeof NamespaceImageIndex1RouteImport
-      parentRoute: typeof rootRouteImport
-    }
   }
 }
 
@@ -159,8 +159,8 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   NamespacesPageRoute: NamespacesPageRoute,
   NamespaceIndexRoute: NamespaceIndexRoute,
+  CheckIndexRoute: CheckIndexRoute,
   NamespacesIndexRoute: NamespacesIndexRoute,
-  NamespaceImageIndex1Route: NamespaceImageIndex1Route,
   NamespaceImageIndexRoute: NamespaceImageIndexRoute,
 }
 export const routeTree = rootRouteImport

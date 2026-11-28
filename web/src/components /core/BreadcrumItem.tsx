@@ -13,7 +13,7 @@ export interface BreadcrumItemProps {
 export function BreadcrumItem({item, params}: BreadcrumItemProps) {
     return (
         <Link to={item.href} params={params}>
-            <Text style={{textDecoration: 'inherit'}}>
+            <Text style={{textDecoration: 'inherit', fontFamily: 'var(--mantine-font-family-monospace)'}}>
                 {item.title}
             </Text>
         </Link>

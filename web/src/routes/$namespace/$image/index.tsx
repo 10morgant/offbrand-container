@@ -105,15 +105,8 @@ function RouteComponent() {
                 borderBottom: '1px solid color-mix(in srgb, var(--mantine-color-brand-filled) 22%, var(--mantine-color-body))',
             }}>
                 <Container size="xl" py="lg">
-                    <Breadcrumbs mb="xs" separator="/" styles={{
-                        breadcrumb: {
-                            fontFamily: 'var(--mantine-font-family-monospace)',
-                            fontSize: 'var(--mantine-font-size-xs)'
-                        }
-                    }}>
-                        <Anchor c="dimmed" component={Link} to={`/`}><IconHomeFilled size={16} /></Anchor>
-                        <Anchor c="dimmed" component={Link} to={`/$namespace`} params={{namespace}}>{data?.namespace_name}</Anchor>
-                        <Text c="dimmed" span>{data?.name}</Text>
+                    <Breadcrumbs mb="xs" separator="/">
+                        {breadcrumbItems}
                     </Breadcrumbs>
 
                     <Group gap="sm" align="baseline">

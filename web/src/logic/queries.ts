@@ -1,4 +1,5 @@
 import type {
+    CheckResult,
     Image,
     ImagesRoot,
     LastUpdated,
@@ -188,4 +189,34 @@ export const fetchSearch = async (url: string, q: string): Promise<SearchRoot> =
     }
 
     return await response.json()
+}
+
+
+export const checkFileOptions = (url: string, stack: string) => {
+    return {
+        queryKey: [url, 'check', stack],
+        queryFn: () => checkFile(url, stack),
+        staleTime: 1 * 60 * 1000,
+    }
+}
+
+export const checkFile = async (url: string, stack: string): Promise<CheckResult> => {
+    const response = await fetch(
+        buildUrl(`/api/check`, {url}),
+        {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({content: stack})
+        }
+    )
+
+    if (!response.ok) {
+        throw new Error(
+            `Failed to check file: ${response.status} ${response.statusText}`
+        )
+    }
+
+    return await response.json() as CheckResult
 }
