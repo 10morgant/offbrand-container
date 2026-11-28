@@ -14,12 +14,19 @@ export function ImageCard({image}: { image?: Image }) {
     }
 
     return (
-        <Card key={image.name} component={Link} params={{namespace: image.namespace_name, image: image.name}}
-              to={`/$namespace/$image`}>
-            <Text ff="monospace" fw={600}>{image.namespace_name}/{image.name}</Text>
-            <Text size="sm" c="dimmed" mb="xs">{image.tags_count} tags</Text>
-            {/*<Group gap={4}>{image.platforms.map((p) => <Badge key={p} ff="monospace"
-                                                                          variant="default">{p}</Badge>)}</Group>*/}
-        </Card>
+        <Link
+            to="/$namespace/$image"
+            params={{namespace: image.namespace_name, image: image.name}}
+            style={{display: "block", height: "100%", color: "inherit", textDecoration: "none"}}
+        >
+            <Card p="sm" radius="md" withBorder style={{height: "100%"}}>
+                <Text ff="monospace" fw={600}>
+                    {image.namespace_name}/{image.name}
+                </Text>
+                <Text size="sm" c="dimmed" mb="xs">
+                    {image.tags_count} tags
+                </Text>
+            </Card>
+        </Link>
     )
 }

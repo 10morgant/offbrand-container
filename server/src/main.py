@@ -186,7 +186,21 @@ async def list_images(
     total = count_result.one()
 
     result = await session.exec(items_stmt)
-    items = [ImageDBOtoRead(im) for im in result.all()]
+    images = result.all()
+    image_ids = [image.id for image in images]
+    tag_counts = {}
+    if image_ids:
+        tag_counts_result = await session.exec(
+            select(ImageTags.image_id, func.count(ImageTags.id))
+            .where(ImageTags.image_id.in_(image_ids))
+            .group_by(ImageTags.image_id)
+        )
+        tag_counts = dict(tag_counts_result.all())
+
+    items = [
+        ImageDBOtoRead(image, tags_len=tag_counts.get(image.id, 0))
+        for image in images
+    ]
 
     return ImagePage(total=total, limit=limit, offset=offset, items=items)
 
