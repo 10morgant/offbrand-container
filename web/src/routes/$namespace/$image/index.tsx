@@ -23,6 +23,9 @@ import type {Tag} from "#/logic/types.ts";
 import {TagView} from "#/components /docker/TagsView.tsx";
 
 export const Route = createFileRoute('/$namespace/$image/')({
+    validateSearch: (search: Record<string, unknown>): {tag?: string} => ({
+        tag: typeof search.tag === 'string' ? search.tag : undefined,
+    }),
     component: RouteComponent,
 })
 
@@ -73,6 +76,7 @@ function Copyable({value}: { value: string }) {
 
 function RouteComponent() {
     const {namespace, image} = Route.useParams()
+    const {tag} = Route.useSearch()
     const {config} = useRegistryContext()
     const {
         data,
@@ -130,7 +134,7 @@ function RouteComponent() {
                 </Container>
             </Box>
             <Container size="xl">
-                <TagView data={data} loading={isLoading}/>
+                <TagView data={data} loading={isLoading} tag={tag}/>
             </Container>
         </>
     )

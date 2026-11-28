@@ -47,6 +47,7 @@ type SortDirection = 'asc' | 'desc';
 interface Props {
     data?: Image;
     loading?: boolean
+    tag?: string;
 }
 
 const getPageSizeFromUrl = () => {
@@ -73,15 +74,20 @@ const uniq = <T, >(a: T[]) => [...new Set(a)];
 const shortDigest = (d: string) => d.replace('sha256:', '').slice(0, 12);
 const size = (b: number) => (b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.round(b / 1e6)} MB`);
 
-export function TagView({data, loading = false}: Props) {
+export function TagView({data, loading = false, tag}: Props) {
     const {config} = useRegistryContext()
-    const [search, setSearch] = useState('');
+    const [search, setSearch] = useState(tag ?? '');
     const [platforms, setPlatforms] = useState<string[]>([]);
     const [variantsCheck, setVariants] = useState<string[]>([]);
     const [pageSize, setPageSize] = useState<number>(() => getPageSizeFromUrl());
     const [page, setPage] = useState(1);
     const [sort, setSort] = useState<{ key: SortKey; direction: SortDirection }>({key: 'version', direction: 'desc'});
     const trimmed = search.trim();
+
+    useEffect(() => {
+        setSearch(tag ?? '');
+        setPage(1);
+    }, [tag]);
 
     useEffect(() => {
         if (typeof window === 'undefined') {
@@ -114,6 +120,12 @@ export function TagView({data, loading = false}: Props) {
         });
 
         if (!trimmed) return filteredByVariant;
+
+        // Quoted terms ("16-alpine") match a tag exactly, without the quotes
+        if (trimmed.startsWith('"')) {
+            const exact = trimmed.replace(/^"+|"+$/g, '');
+            return filteredByVariant.filter((image) => image.tag === exact);
+        }
 
         const scored = filteredByVariant
             .map((image) => ({

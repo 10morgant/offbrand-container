@@ -17,7 +17,8 @@ export function SatisfiedCheckable({result}: { result: CheckImage }) {
                 <Grid.Col span={11}>
                     <Stack gap={5}>
                         <Link to={`/$namespace/$image`}
-                              params={{namespace, image}}>
+                              params={{namespace, image}}
+                              search={{tag: `"${result.tag}"`}}>
                             <Text fw={900} ff="monospace">{result.registry}/{result.repository}:{result.tag}</Text>
                         </Link>
                     </Stack>
