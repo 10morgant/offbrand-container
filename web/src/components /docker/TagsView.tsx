@@ -7,6 +7,7 @@ import {
     Checkbox,
     Code,
     CopyButton,
+    Drawer,
     EmptyState,
     Flex,
     Grid,
@@ -19,11 +20,13 @@ import {
     Table,
     Text,
     TextInput,
+    Title,
     Tooltip,
 } from "@mantine/core";
-import {useEffect, useMemo, useState} from "react";
+import {useNavigate} from "@tanstack/react-router";
+import {type ReactNode, useEffect, useMemo, useRef, useState} from "react";
 import {compareItems, rankings, rankItem} from "@tanstack/match-sorter-utils";
-import type {Image} from "#/logic/types.ts";
+import type {Image, Tag} from "#/logic/types.ts";
 import {
     IconArrowDown,
     IconArrowUp,
@@ -34,9 +37,11 @@ import {
     IconSearch,
     IconTerminal,
 } from "@tabler/icons-react";
-import {formatBytes, formatDate, getUrlString} from "#/logic/utils.ts";
+import {cleanSearch, formatBytes, formatDate, getUrlString} from "#/logic/utils.ts";
 import {useRegistryContext} from "#/context/RegistryContext.tsx";
 import {isPreRelease} from "#/logic/version.ts";
+import {PlatformBadges} from "#/components /docker/PlatformBadges.tsx";
+import {VariantBadges} from "#/components /docker/VariantBadges.tsx";
 
 const SHOW_VARIANTS = false
 const DEFAULT_PAGE_SIZE = 100;
@@ -70,9 +75,22 @@ const compareVersions = (left: string, right: string): number => {
     return left.localeCompare(right, undefined, {numeric: true, sensitivity: 'base'});
 };
 
+const removeQuotes = (str: string): string => {
+    return str.replace(/^"+|"+$/g, '');
+}
+
 const uniq = <T, >(a: T[]) => [...new Set(a)];
 const shortDigest = (d: string) => d.replace('sha256:', '').slice(0, 12);
 const size = (b: number) => (b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.round(b / 1e6)} MB`);
+
+function DetailRow({label, children}: { label: string; children: ReactNode }) {
+    return (
+        <Stack gap={2}>
+            <Text size="xs" c="dimmed" tt="uppercase" fw={600}>{label}</Text>
+            {typeof children === 'string' ? <Text size="sm">{children}</Text> : children}
+        </Stack>
+    );
+}
 
 export function TagView({data, loading = false, tag}: Props) {
     const {config} = useRegistryContext()
@@ -81,13 +99,44 @@ export function TagView({data, loading = false, tag}: Props) {
     const [variantsCheck, setVariants] = useState<string[]>([]);
     const [pageSize, setPageSize] = useState<number>(() => getPageSizeFromUrl());
     const [page, setPage] = useState(1);
+    const [selectedTag, setSelectedTag] = useState<Tag | null>(null);
+    const openedForTag = useRef<string | null>(null);
     const [sort, setSort] = useState<{ key: SortKey; direction: SortDirection }>({key: 'version', direction: 'desc'});
-    const trimmed = search.trim();
+    const trimmed = cleanSearch(search)
+        .replace(`${data?.namespace_name}/`, '')
+        .replace(`${data?.name}:`, '')
+        .trim();
+    console.table({
+        search,
+        trimmed,
+        registry: data?.registry,
+    })
+    const navigate = useNavigate();
+
+    const handleClear = () => {
+        setSearch('');
+        // Drop the tag from the URL too, otherwise a reload would re-apply it
+        if (tag !== undefined) {
+            void navigate({to: '.', search: (prev) => ({...prev, tag: undefined}), replace: true});
+        }
+    };
 
     useEffect(() => {
         setSearch(tag ?? '');
         setPage(1);
+        openedForTag.current = null;
     }, [tag]);
+
+    // Open the drawer once for the linked tag, as soon as the image data has loaded
+    useEffect(() => {
+        if (!tag || openedForTag.current === tag) return;
+        const wanted = removeQuotes(tag);
+        const match = data?.tags?.find((t) => t.tag === wanted);
+        if (match) {
+            setSelectedTag(match);
+            openedForTag.current = tag;
+        }
+    }, [tag, data]);
 
     useEffect(() => {
         if (typeof window === 'undefined') {
@@ -123,7 +172,7 @@ export function TagView({data, loading = false, tag}: Props) {
 
         // Quoted terms ("16-alpine") match a tag exactly, without the quotes
         if (trimmed.startsWith('"')) {
-            const exact = trimmed.replace(/^"+|"+$/g, '');
+            const exact = removeQuotes(trimmed);
             return filteredByVariant.filter((image) => image.tag === exact);
         }
 
@@ -269,9 +318,12 @@ export function TagView({data, loading = false, tag}: Props) {
             </Grid.Col>
 
             <Grid.Col span={{base: 12, md: 9}}>
-                <TextInput mb="sm" aria-label="Filter tags" leftSection={<IconSearch size={16}/>}
-                           placeholder="Filter tags, e.g. 16-alpine or a digest"
-                           value={search} onChange={(e) => setSearch(e.currentTarget.value)}/>
+                <Flex mb="sm" align="flex-start" gap="xs">
+                    <TextInput flex={1} miw={0} aria-label="Filter tags" leftSection={<IconSearch size={16}/>}
+                               placeholder="Filter tags, e.g. 16-alpine or a digest"
+                               value={search} onChange={(e) => setSearch(e.currentTarget.value)}/>
+                    {search && <Button variant="default" onClick={handleClear}>Clear</Button>}
+                </Flex>
                 {/*<Card p={0} style={{overflowX: 'auto'}}>*/}
 
 
@@ -309,7 +361,7 @@ export function TagView({data, loading = false, tag}: Props) {
                                 <Table.Th>Size</Table.Th>
                                 <Table.Th onClick={() => handleSort('created')} style={{cursor: 'pointer'}}>
                                     <Flex align="center" gap={4}>
-                                        <Text>Created</Text>
+                                        <Text>Date</Text>
                                         {getSortIcon(sort.key === 'created', sort.direction)}
                                     </Flex>
                                 </Table.Th>
@@ -320,7 +372,10 @@ export function TagView({data, loading = false, tag}: Props) {
                             {paginatedTags.map((tag) => {
                                 const pre = isPreRelease(tag.version ?? "")
                                 return (
-                                    <Table.Tr key={`${tag.tag}-${tag.digest}`}>
+                                    <Table.Tr key={`${tag.tag}-${tag.digest}`}
+                                              onClick={() => setSelectedTag(tag)}
+                                              bg={selectedTag?.id === tag.id ? 'var(--mantine-color-default-hover)' : undefined}
+                                              style={{cursor: 'pointer'}}>
                                         <Table.Td>
                                             <Group>
                                                 <Tooltip label={tag.tag}>
@@ -336,7 +391,7 @@ export function TagView({data, loading = false, tag}: Props) {
                                             </Group>
                                         </Table.Td>
                                         <Table.Td>
-                                            <Code>{tag.version ?? '—'}</Code>
+                                            <Code>{tag.version ?? '-'}</Code>
                                         </Table.Td>
 
                                         {/*<Table.Td>
@@ -344,7 +399,7 @@ export function TagView({data, loading = false, tag}: Props) {
                                     <Text size="xs" c="dimmed" ff="monospace" style={{cursor: 'default'}}>
                                         {tag.digest !== 'unknown'
                                             ? tag.digest.replace('sha256:', 'sha256:').substring(0, 19) + '…'
-                                            : '—'}
+                                            : '-'}
                                     </Text>
                                 </Tooltip>
                             </Table.Td>*/}
@@ -359,7 +414,7 @@ export function TagView({data, loading = false, tag}: Props) {
                                                 {formatDate(tag.created_at)}
                                             </Text>
                                         </Table.Td>
-                                        <Table.Td>
+                                        <Table.Td onClick={(e) => e.stopPropagation()}>
                                             <CopyButton value={`${data?.name}:${tag.tag}`} timeout={2000}>
                                                 {({copied, copy}) => (
                                                     <Tooltip
@@ -452,6 +507,70 @@ export function TagView({data, loading = false, tag}: Props) {
                     )}
 
                 </Card>
+                <Drawer opened={selectedTag !== null} onClose={() => setSelectedTag(null)} position="right"
+                        size="lg" title={<Title order={3} ff="monospace"
+                                                fw={700}>{data?.namespace_name}/{data?.name}:{selectedTag?.tag}</Title>}>
+                    {selectedTag && (
+                        <Stack gap="md">
+                            <DetailRow label="Tag"><Code>{selectedTag.tag}</Code></DetailRow>
+                            {/*<DetailRow label="Version"><Code>{selectedTag.version ?? '-'}</Code></DetailRow>*/}
+                            <DetailRow label="Digest">
+                                <Group gap={4} wrap="nowrap">
+                                    {/*<Text ff="monospace" size="xs" style={{wordBreak: 'break-all'}}>
+                                        {selectedTag.digest}
+                                    </Text>*/}
+                                    <Code>
+                                        {selectedTag.digest}
+                                    </Code>
+                                    <CopyButton value={selectedTag.digest}>
+                                        {({copied, copy}) => (
+                                            <ActionIcon variant="subtle" size="sm" onClick={copy}
+                                                        color={copied ? 'teal' : 'gray'} aria-label="Copy digest">
+                                                {copied ? <IconCheck size={16}/> : <IconCopy size={16}/>}
+                                            </ActionIcon>
+                                        )}
+                                    </CopyButton>
+                                </Group>
+                            </DetailRow>
+                            <DetailRow label="Size">{formatBytes(selectedTag.size)}</DetailRow>
+                            <DetailRow label="Date">{formatDate(selectedTag.created_at)}</DetailRow>
+                            <DetailRow label="Platforms">
+                                <Group gap={4}>
+                                    {selectedTag.platforms?.length
+                                        ? <PlatformBadges maxDisplay={20} platforms={selectedTag.platforms}/>
+                                        : '-'}
+                                </Group>
+                            </DetailRow>
+                            <DetailRow label="Variants">
+                                <Group gap={4}>
+                                    {selectedTag.variants?.length
+                                        ? <VariantBadges maxDisplay={20} variants={selectedTag.variants ?? []} onclick={(variant:string) => {
+                                            setSearch("")
+                                            setSelectedTag(null)
+                                            setVariants([variant])
+                                        }}/>
+                                        : '-'}
+                                </Group>
+                            </DetailRow>
+                            <DetailRow label="Pull command">
+                                <Group gap={4} wrap="nowrap">
+                                    <Code block style={{flex: 1, whiteSpace: 'pre-wrap', wordBreak: 'break-all'}}>
+                                        {`docker pull ${getUrlString(config?.url ?? "http://docker.io")}/${data?.namespace_name ?? "library"}/${data?.name}:${selectedTag.tag}`}
+                                    </Code>
+                                    <CopyButton
+                                        value={`docker pull ${getUrlString(config?.url ?? "http://docker.io")}/${data?.namespace_name ?? "library"}/${data?.name}:${selectedTag.tag}`}>
+                                        {({copied, copy}) => (
+                                            <ActionIcon variant="subtle" size="sm" onClick={copy}
+                                                        color={copied ? 'teal' : 'gray'} aria-label="Copy command">
+                                                {copied ? <IconCheck size={16}/> : <IconCopy size={16}/>}
+                                            </ActionIcon>
+                                        )}
+                                    </CopyButton>
+                                </Group>
+                            </DetailRow>
+                        </Stack>
+                    )}
+                </Drawer>
                 {/*<Table>
                                 <Table.Thead>
                                     <Table.Tr>

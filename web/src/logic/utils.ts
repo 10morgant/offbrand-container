@@ -1,3 +1,5 @@
+import {useRegistryContext} from "#/context/RegistryContext.tsx";
+
 type UrlParams = Record<string, string | number | boolean | undefined | null>;
 
 // const base = window.location.origin;
@@ -41,4 +43,21 @@ export function formatDate(iso: string | null): string {
     } catch {
         return iso
     }
+}
+
+export function cleanSearch(search: string): string {
+    const {config} = useRegistryContext()
+    const base = new URL(`${config?.url}`).host
+    const s =  search.replace(`docker `, "")
+        .replace(`pull `, "")
+        .replace(`fetch `, "")
+        .replace(`${config?.url}/`,"")
+        .replace(`${base}/`,"")
+        .trim();
+    console.table({
+        search,
+        base,
+        cleaned: s
+    })
+    return s
 }

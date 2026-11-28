@@ -55,7 +55,7 @@ export function VariantBadge({val, onclick}: VariantBadgeProps) {
 
 export function VariantBadges({variants, onclick, maxDisplay = 4}: VariantBadgesProps) {
     return (
-        <Flex w={200} wrap={"wrap"} gap={4}>
+        <Flex  wrap={"wrap"} gap={4}>
             {variants.slice(0, maxDisplay).map((platform, i) => (
                 <VariantBadge val={platform} key={i} onclick={onclick}/>
             ))}

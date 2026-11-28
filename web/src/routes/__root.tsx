@@ -130,7 +130,7 @@ export function createCacheTheme(pm: PackageManager = (import.meta.env?.VITE_PAC
             SegmentedControl: SegmentedControl.extend({defaultProps: {radius: 'md'}}),
             Tabs: Tabs.extend({defaultProps: {color: 'brand'}}),
             Kbd: Kbd.extend({styles: {root: {fontFamily: 'var(--mantine-font-family-monospace)'}}}),
-            Code: Code.extend({defaultProps: {color: 'var(--mantine-color-sand-1)'}}),
+            Code: Code.extend({defaultProps: {p: 5, color: 'var(--mantine-color-sand-1)'}}),
             Anchor: Anchor.extend({defaultProps: {underline: 'hover'}}),
             // Dense results lists (package.json check): use verticalSpacing="xs".
             Table: Table.extend({

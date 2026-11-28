@@ -2,6 +2,8 @@ import { type ReactNode } from 'react';
 import { Combobox, useCombobox, TextInput, Button, Text, Loader } from '@mantine/core';
 import { IconSearch } from '@tabler/icons-react';
 import {colourTheme} from "#/config/colours.ts";
+import {useRegistryContext} from "#/context/RegistryContext.tsx";
+import {cleanSearch} from "#/logic/utils.ts";
 
 export type SearchOption = {
     /** Value passed to onSubmit / onOptionSubmit when this option is picked */
@@ -55,7 +57,7 @@ export function SearchCombobox({
                                    goButtonLabel = '→ Go',
                                }: SearchComboboxProps) {
     const combobox = useCombobox();
-    const trimmed = search.trim();
+    const trimmed = cleanSearch(search);
     const hasAnyOptions = groups.some((g) => g.options.length > 0);
 
     const handleSubmit = (value: string) => {

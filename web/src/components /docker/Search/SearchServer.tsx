@@ -7,6 +7,7 @@ import {useNavigate} from '@tanstack/react-router';
 import {SearchCombobox, type SearchGroup} from '../../core/SearchCombobox';
 import {useRegistryContext} from "#/context/RegistryContext.tsx";
 import {fetchSearchOptions} from "#/logic/queries.ts";
+import {cleanSearch} from "#/logic/utils.ts";
 
 
 type PackageInfo = {
@@ -24,13 +25,21 @@ type NamespaceInfo = {
 // Sentinel prefix to distinguish namespace options in handleSubmit
 const NS_PREFIX = '__ns__:';
 
+// Splits "library/python:3.14" into {name: "library/python", tag: "3.14"}.
+// Only a colon after the last slash is a tag separator, so "host:5000/python" is untouched.
+const splitTag = (ref: string): { name: string; tag?: string } => {
+    const colon = ref.indexOf(':', ref.lastIndexOf('/') + 1);
+    if (colon < 0) return {name: ref};
+    return {name: ref.slice(0, colon), tag: ref.slice(colon + 1) || undefined};
+};
+
 export function SearchServer() {
     const [search, setSearch] = useState('');
     const [debouncedSearch] = useDebouncedValue(search, 300);
     const navigate = useNavigate();
     const {config} = useRegistryContext();
-    const trimmed = search.trim();
-    const debouncedTrimmed = debouncedSearch.trim();
+    const trimmed = cleanSearch(search);
+    const debouncedTrimmed = splitTag(cleanSearch(debouncedSearch)).name;
 
     const searchQuery = useQuery({
         ...fetchSearchOptions(config?.url ?? "http://example.com", debouncedTrimmed),
@@ -129,9 +138,20 @@ export function SearchServer() {
             setSearch('');
             navigate({to: '/$namespace', params: {namespace: ns}});
         } else {
-            const [ns, im] = value.split("/")
+            // The tag comes from the picked value (free text) or from what was typed (picked option)
+            const {name, tag} = splitTag(value);
+            const typedTag = splitTag(trimmed).tag;
+            const parts = name.split("/");
+            const im = parts.pop() ?? name;
+            const ns = parts.pop()
+                ?? [...packages, ...both].find((p) => p.name === im)?.namespace
+                ?? "library";
             setSearch(value);
-            navigate({to: '/$namespace/$image', params: {namespace: ns, image: im}});
+            navigate({
+                to: '/$namespace/$image',
+                params: {namespace: ns, image: im},
+                search: {tag: (tag ?? typedTag) ? `"${tag ?? typedTag}"` : undefined},
+            });
         }
     };
 
