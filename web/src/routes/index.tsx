@@ -88,7 +88,7 @@ function Home() {
                         <Group>
                             <Button disabled={!stack.trim()} onClick={() => navigate({to: '/check', state: {stack}})}
                             >Check images</Button>
-                            <Button variant="default">Upload file</Button>
+                            {/*<Button variant="default">Upload file</Button>*/}
                         </Group>
                     </Paper>
 
