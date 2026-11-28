@@ -95,7 +95,7 @@ function RouteComponent() {
             }}>
                 <Container size="xl" pt={64} pb="xl">
                     <Stack gap={10}>
-                        <Title order={1} mb="xs" fw={800}>Dependency check</Title>
+                        <Title order={1} mb="xs" fw={800}>Dependency checker</Title>
                         <Skeleton animate visible={isLoading}>
                             <Progress.Root size="md">
                                 {satisfied.length > 1 && (
@@ -170,7 +170,7 @@ function RouteComponent() {
             </Box>
             <Container size="xl" pt={0} pb="xl">
                 <Text tt={"uppercase"}>
-                    Unavailable · {(unavailable.length + missing.length + uncheckable.length).toLocaleString()}
+                    Failed · {(unavailable.length + missing.length + uncheckable.length).toLocaleString()}
                 </Text>
                 {unavailable.map((result) => (
                     <UnsatisfiedCheckable key={result.image} result={result}/>

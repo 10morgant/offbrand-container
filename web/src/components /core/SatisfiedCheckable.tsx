@@ -19,7 +19,8 @@ export function SatisfiedCheckable({result}: { result: CheckImage }) {
                         <Link to={`/$namespace/$image`}
                               params={{namespace, image}}
                               search={{tag: `"${result.tag}"`}}>
-                            <Text fw={900} ff="monospace">{result.registry}/{result.repository}:{result.tag}</Text>
+                            {/*<Text fw={900} ff="monospace">{result.registry}/{result.repository}:{result.tag}</Text>*/}
+                            <Text fw={900} ff="monospace">{result.image}</Text>
                         </Link>
                     </Stack>
                 </Grid.Col>

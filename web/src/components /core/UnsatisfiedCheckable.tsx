@@ -12,7 +12,8 @@ export function UnsatisfiedCheckable({result}: { result: CheckImage }) {
                 </Grid.Col>
                 <Grid.Col span={11}>
                     <Stack gap={5}>
-                        <Text fw={900} ff="monospace">{result.registry}/{result.repository}:{result.tag}</Text>
+                        {/*<Text fw={900} ff="monospace">{result.registry}/{result.repository}:{result.tag}</Text>*/}
+                        <Text fw={900} ff="monospace">{result.image}</Text>
                         <Text fz={12} c="dimmed" ff="monospace">{result.reason}</Text>
                     </Stack>
                 </Grid.Col>
